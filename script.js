@@ -1,15 +1,3 @@
-/**
-         * ============================================================================
-         * 1. OBJET DE CONFIGURATION ET DONNÉES DU PORTFOLIO (PORTFOLIO_DATA)
-         * ============================================================================
-         * 💡 GUIDE POUR L'ÉTUDIANT :
-         * - Pour modifier un texte : édite directement les champs `appris`, `compris`,
-         *   `ameliorer` ou `descriptionTrace` ci-dessous.
-         * - Pour lier un vrai fichier (PDF, script R, HTML) : renseigne le chemin
-         *   dans `url` (ex: "./fichiers/Storytelling_PPP5_Nathan_CHAPUIS.pdf").
-         *   Si `url` est vide (""), l'aperçu interactif et le téléchargement simulé
-         *   restent actifs automatiquement.
-         */
         const PORTFOLIO_DATA = {
             etudiant: {
                 identifiant: "nathan.chapuis",
