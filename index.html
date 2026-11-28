@@ -1,40 +1,272 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" class="dark">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Terminal | Cybersecurity Portfolio</title>
-    <link rel="stylesheet" href="style.css">
+    <title>ROOT@BUT-SD // Portfolio Cybersécurité & Data — Semestre 5</title>
+    <link rel="icon" href="logo.png" type="logo.png">
+    <!-- Chargement de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Chargement des polices Google Fonts (JetBrains Mono pour le code/terminal & Inter pour la lecture) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;700&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;1,400&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <!-- Configuration Tailwind personnalisée -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                        sans: ['"Inter"', 'sans-serif'],
+                    },
+                    colors: {
+                        cyber: {
+                            bg: '#05080a',
+                            surface: '#0a1015',
+                            panel: '#0e161d',
+                            border: '#1a2c38',
+                            green: '#00ff41',
+                            greenDim: '#008f11',
+                            cyan: '#00f3ff',
+                            amber: '#ffb000',
+                            danger: '#ff2a55'
+                        }
+                    },
+                    boxShadow: {
+                        'neon-green': '0 0 15px rgba(0, 255, 65, 0.18), inset 0 0 10px rgba(0, 255, 65, 0.05)',
+                        'neon-cyan': '0 0 15px rgba(0, 243, 255, 0.18), inset 0 0 10px rgba(0, 243, 255, 0.05)',
+                    }
+                }
+            }
+        }
+    </script>
+
 </head>
-<body>
-    <div class="terminal-container">
-        <div class="terminal-header">
-            <div class="window-controls">
-                <span class="control close"></span>
-                <span class="control minimize"></span>
-                <span class="control maximize"></span>
-            </div>
-            <div class="window-title">guest@sec-ops: ~ (zsh)</div>
-            <div class="window-actions">
-                <span class="status-indicator"></span> ONLINE
-            </div>
+
+<body class="min-h-screen relative selection:bg-cyber-green selection:text-cyber-bg">
+
+    <!-- Canvas pour l'animation de pluie Matrix en arrière-plan -->
+    <canvas id="matrix-canvas"
+        class="fixed inset-0 w-full h-full z-0 pointer-events-none opacity-30 transition-opacity duration-500"></canvas>
+
+    <!-- Superposition CRT légère -->
+    <div class="fixed inset-0 z-0 crt-overlay"></div>
+
+    <!-- Notification Toast (remplace alert()) -->
+    <div id="cyber-toast"
+        class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none max-w-md">
+        <div
+            class="bg-cyber-panel border border-cyber-green text-gray-100 px-4 py-3 rounded-lg shadow-neon-green font-mono text-xs flex items-start gap-3">
+            <span class="text-cyber-green font-bold mt-0.5">[SYS_MSG]</span>
+            <div id="cyber-toast-text" class="leading-relaxed"></div>
         </div>
-        
-        <div class="terminal-body" id="terminal-body">
-            <div id="terminal-output"></div>
-            
-            <div class="input-line">
-                <span class="prompt">
-                    <span class="user">guest</span><span class="at">@</span><span class="host">sec-ops</span>:<span class="path">~</span><span class="symbol">$</span>
-                </span>
-                <input type="text" id="cli-input" autofocus autocomplete="off" spellcheck="false" aria-label="Terminal Input">
+    </div>
+
+    <!-- Modale d'aperçu de Trace (Document / Code / Graphique) -->
+    <div id="preview-modal"
+        class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div
+            class="bg-cyber-panel border border-cyber-cyan/50 rounded-xl w-full max-w-3xl max-h-[88vh] flex flex-col shadow-neon-cyan overflow-hidden">
+            <!-- En-tête de la modale -->
+            <div class="flex items-center justify-between px-5 py-3.5 bg-cyber-surface border-b border-cyber-border">
+                <div class="flex items-center gap-2 font-mono text-xs sm:text-sm">
+                    <span class="w-2.5 h-2.5 rounded-full bg-cyber-cyan animate-pulse"></span>
+                    <span id="modal-filename" class="text-cyber-cyan font-semibold">trace_preview.bin</span>
+                </div>
+                <button onclick="closePreviewModal()"
+                    class="text-gray-400 hover:text-cyber-danger font-mono text-xs px-2.5 py-1 rounded border border-cyber-border hover:border-cyber-danger transition-colors">
+                    [FERMER_ESC]
+                </button>
+            </div>
+            <!-- Contenu de l'aperçu -->
+            <div id="modal-body" class="p-6 overflow-y-auto font-mono text-xs sm:text-sm text-gray-300 space-y-4">
+                <!-- Injecté dynamiquement en JS -->
+            </div>
+            <!-- Pied de modale -->
+            <div
+                class="px-5 py-3 bg-cyber-surface border-t border-cyber-border flex flex-wrap items-center justify-between gap-3">
+                <span id="modal-hash" class="font-mono text-[11px] text-gray-500 truncate max-w-md">SHA256: ...</span>
+                <button id="modal-download-btn"
+                    class="bg-cyber-green/10 hover:bg-cyber-green/20 text-cyber-green border border-cyber-green/50 px-4 py-1.5 rounded-lg font-mono text-xs font-semibold transition-all">
+                    &gt; TÉLÉCHARGER LE FICHIER SOURCE
+                </button>
             </div>
         </div>
     </div>
 
+    <!-- Conteneur principal de l'application -->
+    <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- ===================================================================== -->
+        <!-- 1. BARRE DE STATUT SYSTÈME & CONTRÔLES MATRIX                         -->
+        <!-- ===================================================================== -->
+        <header class="cyber-card rounded-xl overflow-hidden shadow-lg">
+            <!-- Barre supérieure façon OS / SOC Monitor -->
+            <div
+                class="bg-cyber-surface/95 border-b border-cyber-border px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 font-mono text-xs">
+                <div class="flex items-center gap-3">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-full bg-red-500/80"></span>
+                        <span class="w-3 h-3 rounded-full bg-amber-400/80"></span>
+                        <span class="w-3 h-3 rounded-full bg-emerald-500/80"></span>
+                    </div>
+                    <span class="text-gray-400 hidden sm:inline">|</span>
+                    <span class="text-cyber-green font-semibold tracking-wider">BUT_SD_VCOD // SEMESTRE_5</span>
+                </div>
+
+                <!-- Indicateurs télémétriques -->
+                <div class="flex flex-wrap items-center gap-3 sm:gap-5 text-[11px]">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-gray-400">CPU:</span>
+                        <span id="cpu-stat" class="text-cyber-cyan font-semibold">14%</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-gray-400">SEC_LEVEL:</span>
+                        <span class="text-cyber-green font-semibold">HIGH</span>
+                    </div>
+                    <div class="hidden md:flex items-center gap-1.5">
+                        <span class="text-gray-400">STATUS:</span>
+                        <span class="text-emerald-400">4 UEs LOADED [6/12 PREUVES • UE5.3 COMPLÈTE]</span>
+                    </div>
+
+                    <!-- Contrôle d'intensité Matrix pour garantir une lisibilité parfaite -->
+                    <div class="flex items-center gap-2 bg-cyber-bg/80 px-2.5 py-1 rounded border border-cyber-border">
+                        <span class="text-gray-400">MATRIX:</span>
+                        <button onclick="cycleMatrixMode()" id="matrix-toggle-btn"
+                            class="text-cyber-green hover:underline font-semibold focus:outline-none"
+                            title="Changer l'intensité de la pluie Matrix">
+                            30% [ACTIF]
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Zone Principale : En-tête animé + Mini-Terminal Interactif -->
+            <div class="p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+
+                <!-- Colonne gauche : Identité & Prompt animé -->
+                <div class="lg:col-span-7 space-y-3">
+                    <div
+                        class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyber-green/10 border border-cyber-green/30 text-cyber-green font-mono text-xs">
+                        <span class="w-2 h-2 rounded-full bg-cyber-green animate-ping"></span>
+                        <span>PORTFOLIO D'APPRENTISSAGE &amp; COMPÉTENCES — VCOD</span>
+                    </div>
+
+                    <h1 class="font-mono text-xl sm:text-2xl md:text-3xl font-bold text-white tracking-tight">
+                        <span class="text-cyber-green">nathan@but-sd-cyber</span>:<span
+                            class="text-cyber-cyan">~/portfolio</span>$
+                        <span id="typewriter-target" class="text-gray-100"></span><span class="cursor-blink"></span>
+                    </h1>
+
+                    <p class="text-sm sm:text-base text-gray-300 leading-relaxed max-w-2xl">
+                        Dossier numérique de validation des compétences du <strong
+                            class="text-white font-semibold">Semestre 5 (BUT Science des Données — Parcours
+                            VCOD)</strong>. Explorez les 4 Unités d'Enseignement, les traces techniques associées aux
+                        SAÉ et l'analyse réflexive détaillée.
+                    </p>
+
+                    <!-- Raccourcis rapides cliquables -->
+                    <div class="pt-1 flex flex-wrap items-center gap-2 font-mono text-xs">
+                        <span class="text-gray-500">Commandes rapides :</span>
+                        <button onclick="executeTerminalCommand('ls')"
+                            class="px-2 py-1 rounded bg-cyber-surface hover:bg-cyber-border text-cyber-cyan border border-cyber-border transition-colors">ls</button>
+                        <button onclick="executeTerminalCommand('status')"
+                            class="px-2 py-1 rounded bg-cyber-surface hover:bg-cyber-border text-emerald-400 border border-cyber-border transition-colors">status</button>
+                        <button onclick="executeTerminalCommand('whoami')"
+                            class="px-2 py-1 rounded bg-cyber-surface hover:bg-cyber-border text-cyber-green border border-cyber-border transition-colors">whoami</button>
+                        <button onclick="executeTerminalCommand('matrix')"
+                            class="px-2 py-1 rounded bg-cyber-surface hover:bg-cyber-border text-cyber-amber border border-cyber-border transition-colors">matrix</button>
+                        <button onclick="executeTerminalCommand('help')"
+                            class="px-2 py-1 rounded bg-cyber-surface hover:bg-cyber-border text-gray-300 border border-cyber-border transition-colors">help</button>
+                    </div>
+                </div>
+
+                <!-- Colonne droite : Mini-Terminal Interactif -->
+                <div
+                    class="lg:col-span-5 bg-[#040709] border border-cyber-border rounded-xl p-3.5 font-mono text-xs shadow-inner flex flex-col h-52">
+                    <div
+                        class="flex items-center justify-between text-[11px] text-gray-500 pb-2 mb-2 border-b border-cyber-border/70">
+                        <span>INTERACTIVE_SHELL // bash v5.2</span>
+                        <span>Tapez 'help'</span>
+                    </div>
+
+                    <!-- Historique des sorties du terminal -->
+                    <div id="terminal-output" class="flex-1 overflow-y-auto space-y-1.5 pr-1 text-gray-300">
+                        <div class="text-cyber-green">[OK] Initialisation du noyau Portfolio_S5 (Nathan CHAPUIS)...
+                        </div>
+                        <div class="text-gray-400">Progression : <span class="text-white font-semibold">6/12 preuves
+                                rédigées</span> • <span class="text-cyber-green font-semibold">UE5.3 complète
+                                (3/3)</span>.</div>
+                        <div class="text-cyber-cyan">Tapez <span class="text-white font-bold">status</span> ou <span
+                                class="text-white font-bold">help</span> pour explorer le système.</div>
+                    </div>
+
+                    <!-- Ligne de saisie utilisateur -->
+                    <form id="terminal-form" class="mt-2 pt-2 border-t border-cyber-border/70 flex items-center gap-2">
+                        <span class="text-cyber-green font-bold">$&gt;</span>
+                        <input type="text" id="terminal-input" autocomplete="off" spellcheck="false"
+                            placeholder="ex: status, ue1..ue4, ls, matrix, clear..."
+                            class="bg-transparent border-none outline-none text-white placeholder-gray-600 w-full font-mono text-xs" />
+                    </form>
+                </div>
+            </div>
+        </header>
+
+        <!-- ===================================================================== -->
+        <!-- 2. BARRE DE NAVIGATION DES 4 COMPÉTENCES (UE5.1 à UE5.4)              -->
+        <!-- ===================================================================== -->
+        <nav aria-label="Navigation des compétences UE" class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+                <span class="font-mono text-xs uppercase tracking-widest text-gray-400">
+                    // SÉLECTIONNER UNE COMPÉTENCE DU RÉFÉRENTIEL (SEMESTRE 5)
+                </span>
+                <!-- Badge de progression globale -->
+                <span
+                    class="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-emerald-950/70 border border-cyber-green/50 text-cyber-green font-mono text-xs font-semibold shadow-neon-green">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    PROGRESSION : 6/12 PREUVES VALIDÉES • UE5.3 COMPLÈTE (3/3)
+                </span>
+            </div>
+
+            <!-- Grille des 4 boutons d'UE -->
+            <div id="ue-tabs-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <!-- Généré dynamiquement par JavaScript -->
+            </div>
+        </nav>
+
+        <!-- ===================================================================== -->
+        <!-- 3. ESPACE PRINCIPAL DE LA COMPÉTENCE SÉLECTIONNÉE                     -->
+        <!-- ===================================================================== -->
+        <main id="ue-content-area" class="cyber-card rounded-xl p-5 sm:p-7 space-y-6 fade-in-panel">
+            <!-- Injecté dynamiquement selon l'UE et la Preuve actives -->
+        </main>
+
+        <!-- ===================================================================== -->
+        <!-- 4. PIED DE PAGE                                                       -->
+        <!-- ===================================================================== -->
+        <footer
+            class="text-center font-mono text-xs text-gray-500 py-4 border-t border-cyber-border/50 flex flex-col sm:flex-row items-center justify-between gap-2">
+            <div>
+                <span class="text-cyber-green">●</span> SYSTEM_READY // BUT Science des Données — Parcours VCOD
+                (Semestre 5)
+            </div>
+            <div>
+                Architecture Portfolio • Données modifiables dans <code class="text-cyber-cyan">PORTFOLIO_DATA</code>
+            </div>
+        </footer>
+
+    </div>
     <script src="script.js"></script>
 </body>
+
 </html>
